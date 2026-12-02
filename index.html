@@ -225,6 +225,59 @@ html.dark .tx-income-icon { box-shadow:0 0 0 3px rgba(16,185,129,.28); }
 html.dark .tx-income-chip { color:#6ee7b7; background:rgba(16,185,129,.18); }
 html.dark .tx-income-amount { color:#6ee7b7; background:rgba(16,185,129,.16); border-color:rgba(16,185,129,.35); }
 </style>
+<style>
+/* ============================================================
+   VERSÃO CELULAR (somente telas até 767px de largura).
+   Tudo dentro deste @media: no computador/tablet grande nada muda.
+   ============================================================ */
+@media (max-width: 767px) {
+  html, body { overflow-x: hidden; }
+
+  /* Cabeçalho em 3 linhas: marca + olho + usuário / abas / mês + Hoje + Nova */
+  #app-header { display: grid !important; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 8px 6px !important; padding: 8px 12px !important; }
+  #app-header .hdr-left, #app-header .hdr-right, #app-header .hdr-actions { display: contents !important; }
+  #app-header .hdr-left > *, #app-header .hdr-right > *, #app-header .hdr-actions > * { margin: 0 !important; }
+  #app-header .hdr-brand { grid-column: 1; grid-row: 1; min-width: 0; }
+  #app-header .hdr-eye { grid-column: 2; grid-row: 1; }
+  #app-header .hdr-user { grid-column: 3; grid-row: 1; }
+  #app-header #user-display, #app-header #user-dropdown-arrow { display: none !important; }
+  #app-header #btn-user-dropdown { padding: 4px !important; }
+  #app-header .hdr-right > span.w-px { display: none !important; }
+
+  #app-header #hdr-nav { grid-column: 1 / -1; grid-row: 2; display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 4px !important; border-left: 0 !important; padding-left: 0 !important; border-top: 1px solid rgba(148,163,184,.25); padding-top: 6px; }
+  #app-header #hdr-nav button { justify-content: center; text-align: center; font-size: 11px; line-height: 1.15; padding: 6px 2px; }
+
+  #app-header #month-picker-wrapper { grid-column: 1; grid-row: 3; min-width: 0; justify-content: space-between; }
+  #app-header #display-month-label { min-width: 0 !important; flex: 1; padding: 0 4px !important; white-space: nowrap; }
+  #app-header .hdr-today { grid-column: 2; grid-row: 3; }
+  #app-header .hdr-new { grid-column: 3; grid-row: 3; }
+  #month-picker-popover { left: 0 !important; transform: none !important; }
+
+  /* Conteúdo com respiro menor nas laterais */
+  main { padding-left: 12px !important; padding-right: 12px !important; }
+
+  /* Lançamentos: cada linha da tabela vira um "cartão" empilhado */
+  #tx-table thead { display: none; }
+  #tx-table, #tx-table tbody { display: block; width: 100%; }
+  #tx-table tr { display: grid; grid-template-columns: minmax(0,1fr) auto auto; grid-template-areas: "desc desc val" "date status act"; align-items: center; column-gap: 8px; row-gap: 2px; padding: 10px 12px; }
+  #tx-table tr.tx-empty-tr { display: block; }
+  #tx-table td { display: block; padding: 0 !important; border: 0; }
+  #tx-table .tx-c-desc { grid-area: desc; min-width: 0; }
+  #tx-table .tx-c-cat { display: none; }
+  #tx-table .tx-c-val { grid-area: val; text-align: right; white-space: nowrap; font-size: 13px; }
+  #tx-table .tx-c-date { grid-area: date; }
+  #tx-table .tx-c-status { grid-area: status; }
+  #tx-table .tx-c-act { grid-area: act; }
+  #tx-table tr.tx-income { box-shadow: inset 4px 0 0 #10b981; }
+  #tx-table tr.tx-income > td:first-child { box-shadow: none; }
+
+  /* Faturas: cabeçalho da fatura quebra em duas linhas se faltar espaço */
+  #invoices-container .flex.items-center.justify-between { flex-wrap: wrap; row-gap: 6px; }
+
+  /* Modais ocupam a tela com rolagem interna */
+  #modal > div, #categories-modal > div, #credit-cards-modal > div, #share-modal > div, #profile-modal > div, #delete-modal > div { max-height: 92vh; overflow-y: auto; }
+}
+</style>
 </head>
 <body class="bg-slate-50/70 text-slate-800 min-h-screen font-sans antialiased selection:bg-brand-600 selection:text-white">
 
@@ -352,9 +405,9 @@ html.dark .tx-income-amount { color:#6ee7b7; background:rgba(16,185,129,.16); bo
     </div>
 
     <!-- CABEÇALHO SUPERIOR ENXUTO -->
-    <header class="bg-white sticky top-0 z-20 border-b border-slate-200/60 px-4 sm:px-8 py-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <div class="flex items-center space-x-6">
-        <div class="flex items-center space-x-2.5">
+    <header id="app-header" class="bg-white sticky top-0 z-20 border-b border-slate-200/60 px-4 sm:px-8 py-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div class="hdr-left flex items-center space-x-6">
+        <div class="hdr-brand flex items-center space-x-2.5">
           <div class="w-8 h-8 rounded-xl bg-purple-600 text-white flex items-center justify-center shadow-sm shadow-purple-500/20">
             <i data-lucide="wallet" class="w-4 h-4"></i>
           </div>
@@ -365,7 +418,7 @@ html.dark .tx-income-amount { color:#6ee7b7; background:rgba(16,185,129,.16); bo
         </div>
 
         <!-- ABA NAVEGAÇÃO INTEGRADA -->
-        <nav class="flex space-x-6 border-l border-slate-200/60 pl-6">
+        <nav id="hdr-nav" class="flex space-x-6 border-l border-slate-200/60 pl-6">
           <button id="btn-tab-dashboard" onclick="switchTab('dashboard')" class="py-1 text-xs font-bold transition text-purple-600 border-b-2 border-purple-600 flex items-center gap-1.5">
             Dashboard
           </button>
@@ -379,8 +432,8 @@ html.dark .tx-income-amount { color:#6ee7b7; background:rgba(16,185,129,.16); bo
       </div>
 
       <!-- FILTRO DE MÊS + HOJE + NOVA TRANSAÇÃO + OLHO + MENU DE USUÁRIO -->
-      <div class="flex items-center gap-2 sm:gap-3">
-          <div class="flex items-center gap-2">
+      <div class="hdr-right flex items-center gap-2 sm:gap-3">
+          <div class="hdr-actions flex items-center gap-2">
             <!-- SELETOR DE MÊS COM BOTÃO HOJE -->
             <div id="month-picker-wrapper" class="relative flex items-center bg-white border border-slate-200/80 rounded-xl p-1 shadow-xs">
               <button onclick="changeMonth(-1)" title="Mês Anterior" class="p-1 hover:bg-slate-100 rounded-lg text-slate-600 transition">
@@ -410,21 +463,21 @@ html.dark .tx-income-amount { color:#6ee7b7; background:rgba(16,185,129,.16); bo
               </div>
             </div>
 
-            <button onclick="goToCurrentMonth()" class="px-3 py-2 bg-slate-200/60 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition">
+            <button onclick="goToCurrentMonth()" class="hdr-today px-3 py-2 bg-slate-200/60 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition">
               Hoje
             </button>
 
-            <button onclick="openModal()" class="inline-flex items-center justify-center space-x-1.5 bg-purple-600 hover:bg-purple-700 text-white px-3.5 py-2 rounded-xl text-xs font-semibold transition shadow-md shadow-purple-600/20">
+            <button onclick="openModal()" class="hdr-new inline-flex items-center justify-center space-x-1.5 bg-purple-600 hover:bg-purple-700 text-white px-3.5 py-2 rounded-xl text-xs font-semibold transition shadow-md shadow-purple-600/20">
               <i data-lucide="plus" class="w-4 h-4"></i>
               <span class="hidden md:inline">Nova Transação</span>
             </button>
           </div>
         <span class="hidden sm:block w-px h-6 bg-slate-200/70"></span>
-        <button onclick="toggleValuesVisibility()" title="Ocultar/mostrar valores" class="p-2 rounded-lg hover:bg-slate-100/80 text-slate-500 hover:text-slate-800 transition focus:outline-none">
+        <button onclick="toggleValuesVisibility()" title="Ocultar/mostrar valores" class="hdr-eye p-2 rounded-lg hover:bg-slate-100/80 text-slate-500 hover:text-slate-800 transition focus:outline-none">
           <i data-lucide="eye" id="eye-toggle-icon" class="w-4 h-4"></i>
         </button>
 
-        <div class="relative">
+        <div class="hdr-user relative">
         <button id="btn-user-dropdown" onclick="toggleUserDropdown()" class="flex items-center space-x-2 p-1 px-2.5 rounded-lg hover:bg-slate-100/80 text-slate-700 transition focus:outline-none">
           <div id="header-avatar" class="w-7 h-7 rounded-full bg-purple-100 text-purple-700 flex items-center justify-center text-xs font-bold overflow-hidden shrink-0">
             <i data-lucide="user" class="w-4 h-4"></i>
@@ -660,7 +713,7 @@ html.dark .tx-income-amount { color:#6ee7b7; background:rgba(16,185,129,.16); bo
             <h3 class="font-bold text-slate-900 text-sm">Lançamentos do Mês Selecionado</h3>
           </div>
           <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs border-collapse">
+            <table id="tx-table" class="w-full text-left text-xs border-collapse">
               <thead class="bg-slate-50/80 text-slate-400 font-semibold border-b border-slate-100 text-[10px] uppercase tracking-wider">
                 <tr>
                   <th class="py-3 px-4">Descrição / Detalhes</th>
@@ -2426,7 +2479,7 @@ html.dark .tx-income-amount { color:#6ee7b7; background:rgba(16,185,129,.16); bo
       const sorted = [...monthTransactions].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 
       if (sorted.length === 0) {
-        listEl.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400 text-xs">Nenhum lançamento encontrado para este mês.</td></tr>`;
+        listEl.innerHTML = `<tr class="tx-empty-tr"><td colspan="6" class="py-8 text-center text-slate-400 text-xs">Nenhum lançamento encontrado para este mês.</td></tr>`;
         return;
       }
 
@@ -2448,29 +2501,29 @@ html.dark .tx-income-amount { color:#6ee7b7; background:rgba(16,185,129,.16); bo
 
         return `
           <tr class="${bgClass} hover:bg-purple-50/40 transition border-b border-slate-100 cursor-pointer" onclick="openModal('${t.id}')" title="Clique para editar">
-            <td class="py-3 px-4">
+            <td class="tx-c-desc py-3 px-4">
               <div class="font-bold text-slate-900 text-xs flex items-center flex-wrap">${isIncome ? '<span class="tx-income-icon" title="Receita"><i data-lucide="trending-up" class="w-3 h-3"></i></span>' : ''}${escapeHTML(t.description)}${isIncome ? '<span class="tx-income-chip">RECEITA</span>' : ''}${cardBadge}</div>
               <div class="text-[10px] text-slate-400 font-medium">${escapeHTML(t.category)}${fixedTag}${escapeHTML(authorTag)}</div>
             </td>
 
-            <td class="py-3 px-4 text-slate-500 text-xs font-medium">${escapeHTML(t.category)}</td>
-            <td class="py-3 px-4 text-slate-500 text-xs font-medium">
+            <td class="tx-c-cat py-3 px-4 text-slate-500 text-xs font-medium">${escapeHTML(t.category)}</td>
+            <td class="tx-c-date py-3 px-4 text-slate-500 text-xs font-medium">
               ${formatDateToBR(t.dueDate)}
               ${t.paymentMethod === 'credit_card' && getEffectiveDate(t) !== t.dueDate ? `<div class="text-[10px] text-purple-600 font-semibold">Fatura vence ${formatDateToBR(getEffectiveDate(t))}</div>` : ''}
             </td>
 
-            <td class="py-3 px-4 font-semibold text-xs ${isIncome ? '' : 'text-slate-900'}">
+            <td class="tx-c-val py-3 px-4 font-semibold text-xs ${isIncome ? '' : 'text-slate-900'}">
               ${isIncome ? `<span class="tx-income-amount">+ ${fmtBRL(t.amount)}</span>` : `- ${fmtBRL(t.amount)}`}
             </td>
 
-            <td class="py-3 px-4">
+            <td class="tx-c-status py-3 px-4">
               <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold ${details.badgeClass}">
                 <span class="w-1.5 h-1.5 rounded-full ${details.dotColor}"></span>
                 ${escapeHTML(details.label)}
               </span>
             </td>
 
-            <td class="py-3 px-4 text-right" onclick="event.stopPropagation()">
+            <td class="tx-c-act py-3 px-4 text-right" onclick="event.stopPropagation()">
               <div class="flex items-center justify-end gap-1">
                 <button onclick="toggleStatus('${t.id}')" data-status-btn-id="${t.id}"
                   class="flex items-center justify-center w-7 h-7 rounded-lg transition ${details.isPaid ? 'text-slate-400 hover:bg-rose-50 hover:text-rose-600' : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'}"
