@@ -1196,6 +1196,66 @@ html.dark .tx-income-amount { color:#6ee7b7; background:rgba(16,185,129,.16); bo
       if (el) el.classList.add('hidden');
     }
 
+    // ------------------------------------------------------------
+    // EXPIRAÇÃO DA SESSÃO POR INATIVIDADE
+    // O Supabase mantém a sessão renovando o token automaticamente, então sem
+    // isto o login nunca expira. Aqui: se ficar IDLE_LIMIT_MS sem nenhuma
+    // interação (mouse, teclado, toque, rolagem), a sessão é encerrada.
+    // O horário da última atividade fica no localStorage, então vale também
+    // entre abas e ao reabrir o navegador/celular.
+    // ------------------------------------------------------------
+    const IDLE_LIMIT_MS = 30 * 60 * 1000;
+    const ACTIVITY_KEY = 'app_last_activity';
+    let idleSigningOut = false;
+
+    function readLastActivity() {
+      try { return Number(localStorage.getItem(ACTIVITY_KEY)) || 0; } catch (e) { return 0; }
+    }
+    function markActivity() {
+      try { localStorage.setItem(ACTIVITY_KEY, String(Date.now())); } catch (e) {}
+    }
+    function clearActivity() {
+      try { localStorage.removeItem(ACTIVITY_KEY); } catch (e) {}
+    }
+    function isIdleExpired() {
+      const last = readLastActivity();
+      return last > 0 && (Date.now() - last) > IDLE_LIMIT_MS;
+    }
+
+    async function signOutForInactivity() {
+      if (idleSigningOut) return;
+      idleSigningOut = true;
+      clearActivity();
+      try { await db.auth.signOut(); } catch (e) { console.error('Erro ao encerrar sessão por inatividade:', e); }
+      idleSigningOut = false;
+      const errEl = document.getElementById('login-error');
+      if (errEl) {
+        errEl.innerText = 'Sua sessão foi encerrada após 30 minutos de inatividade. Entre novamente.';
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    function checkIdleSession() {
+      if (currentUser && isIdleExpired()) signOutForInactivity();
+    }
+
+    (function setupIdleWatcher() {
+      let lastWrite = 0;
+      const onActivity = () => {
+        if (!currentUser) return;
+        const now = Date.now();
+        // Se já passou do limite (aba dormindo), não "ressuscita" a sessão com um movimento de mouse
+        if (isIdleExpired()) { checkIdleSession(); return; }
+        if (now - lastWrite > 15000) { lastWrite = now; markActivity(); }
+      };
+      ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'click'].forEach(ev =>
+        window.addEventListener(ev, onActivity, { passive: true, capture: true })
+      );
+      setInterval(checkIdleSession, 30000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) checkIdleSession(); });
+      window.addEventListener('focus', checkIdleSession);
+    })();
+
     db.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') {
         hideBootSplash();
@@ -1208,6 +1268,7 @@ html.dark .tx-income-amount { color:#6ee7b7; background:rgba(16,185,129,.16); bo
       if (event === 'SIGNED_OUT') {
         hideBootSplash();
         currentUser = null;
+        clearActivity();
         document.getElementById('set-password-modal').classList.add('hidden');
         document.getElementById('dashboard-view').classList.add('hidden');
         document.getElementById('login-view').classList.remove('hidden');
@@ -1217,6 +1278,14 @@ html.dark .tx-income-amount { color:#6ee7b7; background:rgba(16,185,129,.16); bo
       if ((event === 'INITIAL_SESSION' || event === 'SIGNED_IN') && session && session.user) {
         // Evita reprocessar tudo de novo se já estamos logados com o mesmo usuário
         if (currentUser && currentUser.email === session.user.email.toLowerCase()) return;
+
+        // Sessão restaurada ao abrir a página, mas parada há mais de 30 min: encerra
+        if (event === 'INITIAL_SESSION' && isIdleExpired()) {
+          signOutForInactivity();
+          return;
+        }
+        // Login novo (ou primeira vez após esta atualização): começa a contar agora
+        if (event === 'SIGNED_IN' || readLastActivity() === 0) markActivity();
 
         currentUser = {
           id: session.user.id,
