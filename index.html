@@ -337,6 +337,10 @@ html.dark .tx-income-amount { color:#6ee7b7; background:rgba(16,185,129,.16); bo
           </div>
         </div>
 
+        <div id="resend-confirm-wrap" class="hidden text-center">
+          <button type="button" onclick="resendConfirmationEmail()" class="text-[11px] font-semibold text-purple-300 hover:text-purple-200 underline underline-offset-2 transition">Reenviar e-mail de confirmação</button>
+        </div>
+
         <div class="space-y-1">
           <label class="block text-xs font-medium text-slate-200">Seu E-mail</label>
           <div class="relative flex items-center">
@@ -1695,6 +1699,7 @@ html.dark .tx-income-amount { color:#6ee7b7; background:rgba(16,185,129,.16); bo
 
       errorEl.classList.add('hidden');
       successEl.classList.add('hidden');
+      document.getElementById('resend-confirm-wrap').classList.add('hidden');
       setButtonLoading(submitBtn, 'Aguarde...');
 
       if (authMode === 'login') {
@@ -1703,8 +1708,12 @@ html.dark .tx-income-amount { color:#6ee7b7; background:rgba(16,185,129,.16); bo
         if (error) {
           console.error('Erro ao entrar:', error);
           restoreButtonState(submitBtn);
-          errorEl.innerText = 'E-mail ou senha incorretos.';
+          const notConfirmed = (error.message || '').toLowerCase().includes('not confirmed');
+          errorEl.innerText = notConfirmed
+            ? 'Seu e-mail ainda não foi confirmado. Abra o e-mail de confirmação que enviamos ou reenvie abaixo.'
+            : 'E-mail ou senha incorretos.';
           errorEl.classList.remove('hidden');
+          document.getElementById('resend-confirm-wrap').classList.toggle('hidden', !notConfirmed);
           return;
         }
         // A partir daqui, o listener onAuthStateChange (evento SIGNED_IN) é quem
@@ -1716,15 +1725,39 @@ html.dark .tx-income-amount { color:#6ee7b7; background:rgba(16,185,129,.16); bo
         const { data, error } = await db.auth.signUp({
           email,
           password,
-          options: { data: { name: userName } }
+          options: {
+            data: { name: userName },
+            emailRedirectTo: window.location.origin + window.location.pathname
+          }
         });
 
         if (error) {
           console.error('Erro ao criar conta:', error);
           restoreButtonState(submitBtn);
-          errorEl.innerText = (error.message || '').toLowerCase().includes('already registered')
-            ? 'Este e-mail já possui uma conta. Tente entrar em vez de cadastrar.'
-            : 'Não foi possível criar sua conta. Tente novamente.';
+          const msg = (error.message || '').toLowerCase();
+          if (msg.includes('already registered') || msg.includes('already exists')) {
+            errorEl.innerText = 'Este e-mail já possui uma conta. Entre com sua senha ou use "Esqueci minha senha".';
+          } else if (msg.includes('rate limit') || error.status === 429) {
+            errorEl.innerText = 'Limite de envio de e-mails atingido. Aguarde alguns minutos e tente novamente.';
+          } else if (msg.includes('password')) {
+            errorEl.innerText = 'Senha muito fraca ou curta. Use pelo menos 6 caracteres.';
+          } else if (msg.includes('invalid') && msg.includes('email')) {
+            errorEl.innerText = 'E-mail inválido. Confira o endereço digitado.';
+          } else {
+            errorEl.innerText = 'Não foi possível criar sua conta. Tente novamente.';
+          }
+          errorEl.classList.remove('hidden');
+          return;
+        }
+
+        // Com confirmação de e-mail ativa, o Supabase NÃO devolve erro quando o
+        // e-mail já existe (para não revelar quem tem conta): ele devolve um
+        // usuário "de mentira" com a lista "identities" vazia e não envia e-mail.
+        // Sem esta checagem o app dizia "Conta criada!" sem criar nada.
+        if (data && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          restoreButtonState(submitBtn);
+          toggleAuthMode('login');
+          errorEl.innerText = 'Este e-mail já possui uma conta. Entre com sua senha ou use "Esqueci minha senha".';
           errorEl.classList.remove('hidden');
           return;
         }
@@ -1733,8 +1766,9 @@ html.dark .tx-income-amount { color:#6ee7b7; background:rgba(16,185,129,.16); bo
         // sessão neste momento — pedimos para a pessoa confirmar antes de entrar.
         if (!data.session) {
           restoreButtonState(submitBtn);
-          successEl.innerText = 'Conta criada! Confira seu e-mail para confirmar o cadastro antes de entrar.';
+          successEl.innerText = `Conta criada! Enviamos um e-mail de confirmação para ${email}. Abra o link recebido (veja também o spam) antes de entrar.`;
           successEl.classList.remove('hidden');
+          document.getElementById('resend-confirm-wrap').classList.remove('hidden');
           return;
         }
         // Se já veio sessão (confirmação de e-mail desativada), o listener cuida do resto
@@ -1742,6 +1776,23 @@ html.dark .tx-income-amount { color:#6ee7b7; background:rgba(16,185,129,.16); bo
 
       restoreButtonState(submitBtn);
     });
+
+    async function resendConfirmationEmail() {
+      const email = document.getElementById('login-email').value.trim().toLowerCase();
+      if (!email) { showToast('Digite seu e-mail no campo acima.', 'error'); return; }
+      const { error } = await db.auth.resend({
+        type: 'signup',
+        email,
+        options: { emailRedirectTo: window.location.origin + window.location.pathname }
+      });
+      if (error) {
+        console.error('Erro ao reenviar confirmação:', error);
+        const rate = (error.message || '').toLowerCase().includes('rate limit') || error.status === 429;
+        showToast(rate ? 'Muitos envios seguidos. Aguarde alguns minutos.' : 'Não foi possível reenviar o e-mail.', 'error');
+        return;
+      }
+      showToast('E-mail de confirmação reenviado.', 'success');
+    }
 
     async function requestPasswordReset() {
       const email = document.getElementById('login-email').value.trim().toLowerCase();
