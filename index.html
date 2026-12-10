@@ -1308,7 +1308,48 @@ html.dark .tx-income-amount { color:#6ee7b7; background:rgba(16,185,129,.16); bo
       }
     });
 
+    // ------------------------------------------------------------
+    // LINKS DE E-MAIL (redefinir senha / confirmar cadastro / convite)
+    // 1) Erro vindo na URL (ex.: link expirado ou já usado): mostra mensagem clara.
+    // 2) Link no formato ?token_hash=...&type=... (modelo de e-mail recomendado):
+    //    o app confirma o código só quando a pessoa abre o site, o que impede
+    //    que antivírus/filtros de e-mail "gastem" o link antes dela clicar.
+    // ------------------------------------------------------------
+    function handleEmailLinkParams() {
+      const hashParams = new URLSearchParams((window.location.hash || '').replace(/^#/, ''));
+      const queryParams = new URLSearchParams(window.location.search || '');
+
+      const errCode = hashParams.get('error_code') || queryParams.get('error_code');
+      if (errCode) {
+        const errEl = document.getElementById('login-error');
+        errEl.innerText = errCode === 'otp_expired'
+          ? 'Este link expirou ou já foi usado. Digite seu e-mail e clique em "Esqueci minha senha" para receber um novo.'
+          : 'Não foi possível validar o link do e-mail. Solicite um novo.';
+        errEl.classList.remove('hidden');
+        history.replaceState(null, '', window.location.pathname);
+        return;
+      }
+
+      const tokenHash = queryParams.get('token_hash');
+      const type = queryParams.get('type');
+      if (tokenHash && type) {
+        history.replaceState(null, '', window.location.pathname);
+        db.auth.verifyOtp({ token_hash: tokenHash, type }).then(({ error }) => {
+          if (error) {
+            console.error('Erro ao validar link do e-mail:', error);
+            const errEl = document.getElementById('login-error');
+            errEl.innerText = 'Este link expirou ou já foi usado. Solicite um novo.';
+            errEl.classList.remove('hidden');
+            hideBootSplash();
+            document.getElementById('login-view').classList.remove('hidden');
+          }
+          // Sucesso: o onAuthStateChange (PASSWORD_RECOVERY / SIGNED_IN) assume daqui.
+        });
+      }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
+      handleEmailLinkParams();
       setDefaultMonthFilter();
       updateEyeToggleIcon();
       updateThemeToggleUI(document.documentElement.classList.contains('dark') ? 'dark' : 'light');
