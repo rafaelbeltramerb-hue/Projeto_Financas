@@ -1618,17 +1618,19 @@ html.dark .tx-income-amount { color:#6ee7b7; background:rgba(16,185,129,.16); bo
       // a fatura não venceu, o status é "Na fatura" (nem atrasado, nem pago).
       if (t.paymentMethod === 'credit_card' && t.cardId) {
         const invDue = getEffectiveDate(t);
+        // Marcada como paga pelo usuário: vale sempre, mesmo antes do vencimento
+        // (dá para pagar a fatura adiantado).
+        if (isPaid) {
+          return { label: 'Fatura paga', badgeClass: 'bg-emerald-50 text-emerald-700 border border-emerald-200/80', dotColor: 'bg-emerald-500', isPaid: true };
+        }
         if (invDue > todayStr) {
           return {
             label: 'Na fatura',
             badgeClass: 'bg-purple-50 text-purple-700 border border-purple-200/80',
             dotColor: 'bg-purple-500',
-            isPaid: isPaid,
+            isPaid: false,
             isCardOpen: true
           };
-        }
-        if (isPaid) {
-          return { label: 'Fatura paga', badgeClass: 'bg-emerald-50 text-emerald-700 border border-emerald-200/80', dotColor: 'bg-emerald-500', isPaid: true };
         }
         if (invDue === todayStr) {
           return { label: 'Fatura vence hoje', badgeClass: 'bg-amber-50 text-amber-700 border border-amber-200/80', dotColor: 'bg-amber-500', isPaid: false };
